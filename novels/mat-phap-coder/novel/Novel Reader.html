@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoveLit — Đọc truyện</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500;600&family=Crimson+Pro:ital,wght@0,400;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  :root {
+    --ui-font: 'DM Sans', sans-serif;
+    --accent: oklch(0.72 0.12 60);
+    --accent-soft: oklch(0.72 0.12 60 / 0.15);
+    --accent-dim: oklch(0.55 0.10 60);
+    --radius: 12px;
+    --transition: 0.3s cubic-bezier(0.4,0,0.2,1);
+    --shadow-soft: 0 4px 24px oklch(0 0 0 / 0.08);
+    --shadow-md: 0 8px 40px oklch(0 0 0 / 0.14);
+  }
+
+  /* ─── THEMES ─── */
+  [data-theme="light"] {
+    --bg: oklch(0.99 0.008 80);
+    --bg-panel: oklch(0.97 0.008 80);
+    --bg-hover: oklch(0.94 0.01 80);
+    --surface: oklch(1 0 0);
+    --border: oklch(0.88 0.01 80);
+    --text: oklch(0.18 0.015 60);
+    --text-muted: oklch(0.52 0.02 60);
+    --text-light: oklch(0.70 0.015 60);
+    --scrollbar: oklch(0.85 0.01 80);
+  }
+  [data-theme="sepia"] {
+    --bg: oklch(0.94 0.035 75);
+    --bg-panel: oklch(0.91 0.038 75);
+    --bg-hover: oklch(0.87 0.04 75);
+    --surface: oklch(0.97 0.028 78);
+    --border: oklch(0.82 0.04 72);
+    --text: oklch(0.22 0.04 55);
+    --text-muted: oklch(0.46 0.05 60);
+    --text-light: oklch(0.62 0.04 62);
+    --scrollbar: oklch(0.80 0.04 72);
+  }
+  [data-theme="dark"] {
+    --bg: oklch(0.16 0.012 250);
+    --bg-panel: oklch(0.20 0.014 250);
+    --bg-hover: oklch(0.25 0.015 250);
+    --surface: oklch(0.22 0.013 250);
+    --border: oklch(0.30 0.018 250);
+    --text: oklch(0.90 0.01 90);
+    --text-muted: oklch(0.65 0.012 90);
+    --text-light: oklch(0.48 0.01 90);
+    --scrollbar: oklch(0.30 0.015 250);
+  }
+  [data-theme="amoled"] {
+    --bg: oklch(0.04 0 0);
+    --bg-panel: oklch(0.09 0.008 250);
+    --bg-hover: oklch(0.14 0.01 250);
+    --surface: oklch(0.08 0.006 250);
+    --border: oklch(0.20 0.012 250);
+    --text: oklch(0.93 0 0);
+    --text-muted: oklch(0.60 0.01 90);
+    --text-light: oklch(0.42 0.01 90);
+    --scrollbar: oklch(0.18 0.01 250);
+  }
+
+  html, body, #root {
+    height: 100%;
+    background: var(--bg, #faf9f7);
+    color: var(--text, #1a1814);
+    font-family: var(--ui-font);
+    transition: background var(--transition), color var(--transition);
+    overflow: hidden;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 99px; }
+
+  /* Reading content scrollbar */
+  .reading-area::-webkit-scrollbar { width: 4px; }
+
+  button { cursor: pointer; border: none; background: none; font-family: var(--ui-font); }
+  
+  /* ─── OVERLAY ─── */
+  .overlay {
+    position: fixed; inset: 0; background: oklch(0 0 0 / 0.4);
+    z-index: 50; opacity: 0; pointer-events: none;
+    transition: opacity var(--transition);
+    backdrop-filter: blur(2px);
+  }
+  .overlay.active { opacity: 1; pointer-events: all; }
+
+  /* ─── PANELS ─── */
+  .panel {
+    position: fixed; top: 0; bottom: 0;
+    width: 320px; background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    z-index: 60;
+    transition: transform var(--transition);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-left { left: 0; transform: translateX(-100%); }
+  .panel-left.open { transform: translateX(0); }
+  .panel-right { right: 0; left: auto; border-right: none; border-left: 1px solid var(--border); transform: translateX(100%); }
+  .panel-right.open { transform: translateX(0); }
+
+  .panel-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .panel-body { flex: 1; overflow-y: auto; padding: 12px 0; }
+
+  /* ─── AUDIO PANEL ─── */
+  .audio-panel {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    z-index: 55;
+    transform: translateY(100%);
+    transition: transform var(--transition);
+    backdrop-filter: blur(20px);
+  }
+  .audio-panel.open { transform: translateY(0); }
+
+  /* ─── AUDIO FULL MODE ─── */
+  .audio-full {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity var(--transition);
+  }
+  
+  /* ─── WAVEFORM ─── */
+  @keyframes wave1 { 0%,100%{height:8px} 50%{height:32px} }
+  @keyframes wave2 { 0%,100%{height:16px} 50%{height:8px} }
+  @keyframes wave3 { 0%,100%{height:24px} 50%{height:40px} }
+  @keyframes wave4 { 0%,100%{height:12px} 50%{height:28px} }
+  @keyframes wave5 { 0%,100%{height:36px} 50%{height:12px} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes progressFill { from{width:0} to{width:var(--progress,60%)} }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes scaleIn { from{opacity:0;transform:scale(0.96)} to{opacity:1;transform:scale(1)} }
+  @keyframes glow { 0%,100%{box-shadow:0 0 20px var(--accent-soft)} 50%{box-shadow:0 0 40px oklch(0.72 0.12 60 / 0.3)} }
+
+  .waveform-bar {
+    width: 3px; border-radius: 99px; background: var(--accent);
+    flex-shrink: 0;
+  }
+  .waveform-bar.playing:nth-child(1) { animation: wave1 0.8s ease-in-out infinite; }
+  .waveform-bar.playing:nth-child(2) { animation: wave3 0.7s ease-in-out infinite 0.1s; }
+  .waveform-bar.playing:nth-child(3) { animation: wave2 0.9s ease-in-out infinite 0.2s; }
+  .waveform-bar.playing:nth-child(4) { animation: wave5 0.6s ease-in-out infinite 0.05s; }
+  .waveform-bar.playing:nth-child(5) { animation: wave4 0.8s ease-in-out infinite 0.15s; }
+  .waveform-bar.playing:nth-child(6) { animation: wave1 0.7s ease-in-out infinite 0.25s; }
+  .waveform-bar.playing:nth-child(7) { animation: wave3 0.85s ease-in-out infinite; }
+  .waveform-bar.playing:nth-child(8) { animation: wave2 0.75s ease-in-out infinite 0.1s; }
+  .waveform-bar.playing:nth-child(9) { animation: wave5 0.9s ease-in-out infinite 0.2s; }
+  .waveform-bar.playing:nth-child(10) { animation: wave4 0.65s ease-in-out infinite 0.05s; }
+  .waveform-bar.playing:nth-child(11) { animation: wave1 0.8s ease-in-out infinite 0.15s; }
+  .waveform-bar.playing:nth-child(12) { animation: wave3 0.7s ease-in-out infinite 0.25s; }
+
+  /* ─── ICON BUTTON ─── */
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); transition: background var(--transition), color var(--transition);
+  }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
+
+  /* ─── CHAPTER ITEM ─── */
+  .chapter-item {
+    padding: 10px 24px; display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: background var(--transition);
+    border-radius: 0;
+  }
+  .chapter-item:hover { background: var(--bg-hover); }
+  .chapter-item.active { background: var(--accent-soft); }
+  .chapter-num {
+    font-size: 11px; font-weight: 600; color: var(--text-light);
+    width: 28px; flex-shrink: 0; letter-spacing: 0.05em;
+  }
+  .chapter-item.active .chapter-num { color: var(--accent); }
+  .chapter-name { font-size: 13.5px; color: var(--text-muted); line-height: 1.4; flex: 1; }
+  .chapter-item.active .chapter-name { color: var(--text); font-weight: 500; }
+  .chapter-read-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); opacity: 0;
+  }
+  .chapter-item.read .chapter-read-dot { opacity: 0.5; }
+  .chapter-item.active .chapter-read-dot { opacity: 1; }
+
+  /* ─── SETTINGS ─── */
+  .setting-row {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+  }
+  .setting-label { font-size: 11px; font-weight: 600; color: var(--text-light); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 12px; }
+  
+  .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .theme-btn {
+    border-radius: 8px; padding: 8px 4px; display: flex; flex-direction: column;
+    align-items: center; gap: 5px; cursor: pointer; border: 1.5px solid transparent;
+    transition: all 0.2s; background: none;
+  }
+  .theme-btn.active { border-color: var(--accent); }
+  .theme-swatch {
+    width: 36px; height: 24px; border-radius: 6px; border: 1px solid oklch(0 0 0 / 0.1);
+  }
+  .theme-name { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+
+  .font-options { display: flex; flex-direction: column; gap: 6px; }
+  .font-option {
+    padding: 10px 14px; border-radius: 8px; cursor: pointer;
+    border: 1.5px solid var(--border); background: none;
+    transition: all 0.2s; text-align: left; color: var(--text);
+  }
+  .font-option.active { border-color: var(--accent); background: var(--accent-soft); }
+  .font-option-name { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+  .font-option.active .font-option-name { color: var(--accent); }
+  .font-option-preview { font-size: 16px; line-height: 1.3; }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-btn {
+    width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); font-size: 16px; cursor: pointer;
+    transition: all 0.2s; background: none;
+    font-family: var(--ui-font);
+  }
+  .slider-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .slider-val {
+    font-size: 13px; font-weight: 500; color: var(--text); min-width: 32px; text-align: center;
+  }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 4px;
+    background: var(--border); border-radius: 99px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; box-shadow: 0 0 0 3px var(--accent-soft);
+    transition: box-shadow 0.2s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 5px var(--accent-soft); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0;
+  }
+  .toggle-label { font-size: 13px; color: var(--text); }
+  .toggle {
+    width: 42px; height: 24px; border-radius: 99px;
+    background: var(--border); cursor: pointer; position: relative;
+    transition: background 0.2s; flex-shrink: 0;
+    border: none;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: white; transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(18px); }
+
+  /* ─── BOOKMARK ─── */
+  .bookmark-item {
+    padding: 12px 24px; display: flex; flex-direction: column; gap: 4px;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .bookmark-item:hover { background: var(--bg-hover); }
+  .bookmark-chapter { font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+  .bookmark-text { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .bookmark-time { font-size: 11px; color: var(--text-light); }
+
+  /* ─── HEADER ─── */
+  .reader-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1), background var(--transition), opacity 0.3s;
+    height: 52px;
+    display: flex; align-items: center; padding: 0 16px;
+    gap: 8px;
+  }
+  .reader-header.hidden { transform: translateY(-100%); }
+  .header-title {
+    flex: 1; text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 0;
+  }
+  .header-story { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .header-chapter { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  /* ─── PROGRESS ─── */
+  .progress-bar {
+    position: fixed; top: 52px; left: 0; right: 0; z-index: 30;
+    height: 3px; background: var(--border);
+    transition: top 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .progress-bar.header-hidden { top: 0; }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    transition: width 0.1s linear;
+    border-radius: 0 99px 99px 0;
+  }
+
+  /* ─── FOOTER ─── */
+  .reader-footer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    height: 48px; display: flex; align-items: center; padding: 0 20px;
+    gap: 8px; font-size: 12px; color: var(--text-muted);
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1), background var(--transition);
+  }
+  .reader-footer.hidden { transform: translateY(100%); }
+  .footer-sep { flex: 1; }
+
+  /* ─── READING AREA ─── */
+  .reading-area {
+    height: 100vh;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+    padding-top: 60px;
+    padding-bottom: 60px;
+    transition: background var(--transition);
+  }
+  .reading-content {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    animation: scaleIn 0.4s ease;
+  }
+  .chapter-heading {
+    text-align: center;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+  .chapter-number-label {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .chapter-title {
+    font-size: 28px; line-height: 1.3;
+    color: var(--text); font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .chapter-meta { font-size: 13px; color: var(--text-muted); }
+
+  .reading-body p {
+    margin-bottom: 1.4em;
+    text-align: justify;
+    text-wrap: pretty;
+    line-height: var(--line-height, 1.85);
+    font-size: var(--font-size, 18px);
+    color: var(--text);
+    transition: font-size 0.2s, line-height 0.2s, color var(--transition);
+  }
+  .reading-body p:first-child::first-letter {
+    float: left; font-size: 4em; line-height: 0.82;
+    font-weight: 600; padding-right: 8px; padding-top: 4px;
+    color: var(--accent);
+  }
+
+  /* highlighted sentence in audio mode */
+  .reading-body p.audio-highlight {
+    background: var(--accent-soft);
+    border-radius: 6px; padding: 4px 8px; margin-left: -8px; margin-right: -8px;
+    transition: background 0.3s;
+  }
+
+  /* ─── CHAPTER NAV ─── */
+  .chapter-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 32px 0; border-top: 1px solid var(--border); margin-top: 20px;
+    gap: 16px;
+  }
+  .nav-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 20px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: none; color: var(--text);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; font-family: var(--ui-font);
+    flex: 1; max-width: 200px;
+  }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .nav-btn.next { flex-direction: row-reverse; margin-left: auto; }
+  .nav-btn-text { display: flex; flex-direction: column; }
+  .nav-btn-label { font-size: 10px; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.07em; }
+
+  /* ─── FLOATING MINI PLAYER ─── */
+  .mini-player {
+    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 10px 16px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: var(--shadow-md); z-index: 40;
+    transition: all 0.3s; white-space: nowrap;
+    animation: fadeUp 0.3s ease;
+  }
+
+  /* ─── SPEED BADGE ─── */
+  .speed-badge {
+    font-size: 11px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); padding: 2px 7px; border-radius: 99px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .speed-badge:hover { background: var(--accent); color: white; }
+
+  /* ─── TOOLTIP ─── */
+  .tooltip-container { position: relative; display: inline-flex; }
+  .tooltip {
+    position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); font-size: 11px; font-weight: 500;
+    padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .tooltip-container:hover .tooltip { opacity: 1; }
+
+  /* ─── QUICK ACTIONS ─── */
+  .quick-actions {
+    position: fixed; right: 20px; bottom: 70px; z-index: 35;
+    display: flex; flex-direction: column; gap: 8px;
+    transition: transform 0.3s, opacity 0.3s;
+  }
+  .quick-actions.hide { transform: translateY(10px); opacity: 0; pointer-events: none; }
+  .qa-btn {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); cursor: pointer;
+    box-shadow: var(--shadow-soft);
+    transition: all 0.2s;
+  }
+  .qa-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: translateX(-2px); }
+  .qa-btn.top-btn:hover { transform: translateY(-2px) translateX(0); }
+
+  /* ─── SELECTION POPUP ─── */
+  .selection-popup {
+    position: fixed; z-index: 70;
+    background: var(--text); border-radius: 10px;
+    padding: 6px 4px; display: flex; gap: 2px;
+    box-shadow: var(--shadow-md);
+    animation: fadeUp 0.15s ease;
+    transform: translateX(-50%);
+  }
+  .sel-btn {
+    padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+    color: var(--bg); cursor: pointer; transition: background 0.15s;
+    background: none; font-family: var(--ui-font); white-space: nowrap;
+  }
+  .sel-btn:hover { background: oklch(1 0 0 / 0.12); }
+
+  /* ─── AUDIO FULL SCREEN ─── */
+  .audio-cover {
+    width: 200px; height: 200px; border-radius: 24px;
+    background: linear-gradient(135deg, var(--accent) 0%, oklch(0.55 0.18 30) 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 20px 60px oklch(0.72 0.12 60 / 0.3);
+    margin-bottom: 32px;
+    animation: glow 3s ease-in-out infinite;
+    font-size: 72px;
+  }
+  .audio-song-title { font-size: 22px; font-weight: 600; color: var(--text); text-align: center; margin-bottom: 6px; }
+  .audio-song-sub { font-size: 14px; color: var(--text-muted); text-align: center; margin-bottom: 32px; }
+
+  .audio-progress-track {
+    width: 100%; height: 4px; background: var(--border);
+    border-radius: 99px; cursor: pointer; position: relative;
+    margin-bottom: 8px;
+  }
+  .audio-progress-fill {
+    height: 100%; background: var(--accent); border-radius: 99px;
+    transition: width 0.5s linear;
+  }
+  .audio-progress-thumb {
+    position: absolute; top: 50%; right: calc(100% - var(--prog, 0%));
+    transform: translate(50%, -50%);
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+    transition: width 0.5s linear;
+  }
+  .audio-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 28px; }
+
+  .audio-controls { display: flex; align-items: center; gap: 20px; justify-content: center; }
+  .audio-play-btn {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border: none;
+    box-shadow: 0 8px 24px oklch(0.72 0.12 60 / 0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+    color: white;
+  }
+  .audio-play-btn:hover { transform: scale(1.06); box-shadow: 0 12px 32px oklch(0.72 0.12 60 / 0.45); }
+  .audio-ctrl-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border: 1.5px solid var(--border);
+    color: var(--text-muted); background: none; transition: all 0.2s;
+  }
+  .audio-ctrl-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  /* ─── NOTIFICATION TOAST ─── */
+  .toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 500;
+    z-index: 200; animation: fadeUp 0.2s ease;
+    white-space: nowrap; box-shadow: var(--shadow-md);
+  }
+
+  /* ─── HIGHLIGHT COLORS ─── */
+  .hl-yellow { background: oklch(0.95 0.12 90 / 0.5); border-radius: 2px; }
+  .hl-blue { background: oklch(0.85 0.12 240 / 0.4); border-radius: 2px; }
+  .hl-green { background: oklch(0.88 0.12 145 / 0.4); border-radius: 2px; }
+
+  /* ─── SEARCH ─── */
+  .search-input {
+    width: 100%; padding: 8px 12px; border: 1.5px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--text);
+    font-size: 13px; font-family: var(--ui-font); outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  /* ─── NOTES ─── */
+  .note-textarea {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--text);
+    font-size: 13px; font-family: var(--ui-font); outline: none;
+    resize: vertical; min-height: 80px;
+    transition: border-color 0.2s;
+  }
+  .note-textarea:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── STORY DATA ───
+const STORY = {
+  title: "Vùng Đất Không Tên",
+  author: "Nguyễn Minh Khoa",
+  genre: "Kiếm Hiệp · Huyền Huyễn",
+  cover: "📖",
+  chapters: [
+    { id: 1, title: "Đứa Trẻ Không Cha", read: true },
+    { id: 2, title: "Bí Ẩn Của Làng Vân Hạc", read: true },
+    { id: 3, title: "Kiếm Pháp Vô Danh", read: true },
+    { id: 4, title: "Cuộc Gặp Gỡ Định Mệnh", read: false },
+    { id: 5, title: "Thung Lũng Sương Mù", read: false },
+    { id: 6, title: "Trận Chiến Trên Đỉnh Thiên Sơn", read: false },
+    { id: 7, title: "Bí Mật Của Cổ Thư", read: false },
+    { id: 8, title: "Hành Trình Về Phương Đông", read: false },
+    { id: 9, title: "Kẻ Thù Trong Bóng Tối", read: false },
+    { id: 10, title: "Vùng Đất Không Tên", read: false },
+  ]
+};
+
+const CHAPTERS_CONTENT = {
+  4: {
+    paragraphs: [
+      "Bầu trời phương Đông vừa ửng hồng khi Trần Minh bước ra khỏi căn lều tranh dựng tạm bên vách núi. Sương sớm còn vương vấn trên những ngọn cỏ xanh mướt, từng giọt ngọc lung linh dưới ánh ban mai. Chàng hít một hơi dài, cảm nhận làn không khí trong lành thấm sâu vào từng lỗ chân lông, xua tan cơn mộng mị kỳ lạ đêm qua.",
+      "Đã ba ngày kể từ khi chàng rời bỏ làng Vân Hạc — ngôi làng nhỏ ẩn mình sau dãy núi Thanh Lam mà chàng gọi là quê hương suốt mười tám năm. Ba ngày đi bộ qua rừng sâu, qua những con đường mòn quanh co uốn khúc mà chỉ những kẻ thông thuộc địa hình mới dám bước vào.",
+      "Tiếng động lạ phá vỡ sự tĩnh lặng của buổi sáng. Trần Minh quay nhanh, tay đã vô thức đặt lên cán kiếm gỗ bên hông — thanh kiếm tập luyện mà lão Võ đã tặng cho chàng trước khi lâm chung. Thanh kiếm đơn sơ, không có gì đặc biệt, nhưng với Trần Minh nó quý hơn vàng bạc.",
+      "Từ sau bụi cây rậm rạp, một bóng người bước ra. Đó là một thiếu nữ trạc mười sáu mười bảy tuổi, mặc áo xanh lam, trên lưng mang túi vải nhỏ. Mái tóc đen nhánh buộc gọn bằng sợi lụa đỏ, đôi mắt to tròn long lanh như hai viên ngọc đen nhìn chàng không chút sợ hãi.",
+      "\"Ngươi bị thương à?\" — Giọng cô bé trong vắt như suối reo. Cô chỉ vào cánh tay phải của Trần Minh, nơi vết cắt từ cành cây tối qua vẫn còn rỉ máu thấm qua lớp vải. Chàng ngạc nhiên, không ngờ một đứa trẻ lại tinh mắt đến vậy.",
+      "\"Không sao.\" Trần Minh buông tay khỏi kiếm, cố tỏ ra tự nhiên. \"Chỉ là vết xước nhỏ. Cô đi một mình trong rừng sao? Nguy hiểm lắm đó.\"",
+      "Thiếu nữ bật cười — tiếng cười giòn tan như chuỗi hạt rơi xuống sàn đá. \"Ta đã đi một mình trong cánh rừng này từ năm lên tám. Ngươi mới là người lạ ở đây, đừng lo cho ta.\" Cô móc từ trong túi ra một nắm lá xanh đậm, bước lại gần Trần Minh không chút do dự.",
+      "Chàng đứng im cho cô băng bó vết thương. Bàn tay nhỏ nhắn nhưng thuần thục, cẩn thận đặt từng chiếc lá lên vết cắt rồi buộc chặt bằng dải vải mỏng lấy từ góc khăn. Mùi thảo dược thoang thoảng, dịu nhẹ, khiến cơn đau tê tê tan biến nhanh đến kỳ lạ.",
+      "\"Ngươi biết y thuật?\" Trần Minh hỏi, ánh mắt không giấu được sự ngạc nhiên.",
+      "\"Cha ta là thầy thuốc.\" Cô bé không ngẩng đầu, vẫn tập trung vào công việc. \"Còn ngươi... ngươi đang đi về phía Tây Sơn phải không? Ta thấy ngươi nhìn về hướng đó từ nãy.\"",
+      "Trần Minh giật mình. Chàng không hề nhận ra mình đang nhìn về phía nào. Nhưng đúng vậy — mỗi khi dừng chân, mắt chàng lại vô thức hướng về dãy núi mờ xanh phía Tây, nơi người ta đồn rằng có một cái gì đó... khác biệt với phần còn lại của thế giới.",
+      "\"Ta tên Lam Nhi.\" Cô bé cuối cùng cũng ngẩng đầu, mỉm cười. Trong ánh sáng ban mai, đôi mắt cô sáng lên một cách kỳ lạ — không phải ánh sáng phản chiếu thông thường mà là thứ gì đó ẩn sâu bên trong, như ngọn lửa nhỏ chưa bùng cháy. \"Và đây là điều mà cha ta nói với ta trước khi ông qua đời: 'Nếu một ngày con gặp người trẻ mang kiếm gỗ đi về phía Tây, hãy dẫn họ đến Thác Trắng. Thôi Sơn đang chờ đợi.'\"",
+      "Trần Minh đứng im lặng hồi lâu. Gió sớm thổi qua, lay nhẹ mái tóc cô bé và vạt áo chàng. Đâu đó trong lồng ngực, thứ gì đó vừa dịch chuyển — một linh cảm mơ hồ nhưng mạnh mẽ, như trang đầu của một cuốn sách dày đang từ từ lật sang.",
+    ]
+  }
+};
+
+// ─── SVG ICONS ───
+const Icons = {
+  Menu: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  Settings: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>,
+  Bookmark: ({filled}) => <svg width="18" height="18" viewBox="0 0 24 24" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>,
+  Sun: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>,
+  Moon: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
+  Search: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  Close: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  ChevLeft: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15,18 9,12 15,6"/></svg>,
+  ChevRight: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9,18 15,12 9,6"/></svg>,
+  Play: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>,
+  Pause: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>,
+  SkipBack: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="19,20 9,12 19,4"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" strokeWidth="2"/></svg>,
+  SkipFwd: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" strokeWidth="2"/></svg>,
+  Volume: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>,
+  Repeat: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="17,1 21,5 17,9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7,23 3,19 7,15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
+  Audio: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>,
+  Note: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  ArrowUp: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5,12 12,5 19,12"/></svg>,
+  Expand: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15,3 21,3 21,9"/><polyline points="9,21 3,21 3,15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>,
+  Shrink: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="4,14 10,14 10,20"/><polyline points="20,10 14,10 14,4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/></svg>,
+  List: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,
+  Timer: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>,
+  Eye: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
+  Highlight: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+  Share: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>,
+};
+
+// ─── WAVEFORM ───
+const Waveform = ({ playing, count = 12, small }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: small ? 2 : 3, height: small ? 20 : 44 }}>
+    {Array.from({length: count}).map((_, i) => (
+      <div
+        key={i}
+        className={`waveform-bar ${playing ? 'playing' : ''}`}
+        style={{ height: playing ? undefined : small ? 6 : 12, width: small ? 2 : 3, opacity: playing ? 1 : 0.4 }}
+      />
+    ))}
+  </div>
+);
+
+// ─── MAIN APP ───
+function App() {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('novelit_state') || '{}'); } catch(e) { return {}; } })();
+
+  const [theme, setTheme] = useState(saved.theme || 'light');
+  const [fontSize, setFontSize] = useState(saved.fontSize || 18);
+  const [lineHeight, setLineHeight] = useState(saved.lineHeight || 1.85);
+  const [fontFamily, setFontFamily] = useState(saved.fontFamily || 'lora');
+  const [colWidth, setColWidth] = useState(saved.colWidth || 680);
+  const [currentChapter, setCurrentChapter] = useState(saved.currentChapter || 4);
+  const [progress, setProgress] = useState(0);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bookmarkOpen, setBookmarkOpen] = useState(false);
+  const [audioMode, setAudioMode] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioFull, setAudioFull] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0.32);
+  const [audioSpeed, setAudioSpeed] = useState(1.0);
+  const [highlightPara, setHighlightPara] = useState(3);
+  const [bookmarks, setBookmarks] = useState(saved.bookmarks || [
+    { id: 1, chapter: 3, text: "Thanh kiếm tập luyện mà lão Võ đã tặng...", time: "2 ngày trước" },
+    { id: 2, chapter: 4, text: "Từ sau bụi cây rậm rạp, một bóng người bước ra...", time: "1 giờ trước" },
+  ]);
+  const [activePanel, setActivePanel] = useState(null); // 'toc' | 'settings' | 'bookmarks'
+  const [settingsTab, setSettingsTab] = useState('display'); // 'display' | 'text' | 'audio'
+  const [toast, setToast] = useState(null);
+  const [selectionPopup, setSelectionPopup] = useState(null);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [focus, setFocus] = useState(false); // focus mode
+  const [showJumpTop, setShowJumpTop] = useState(false);
+  const [paraBookmarked, setParaBookmarked] = useState(false);
+  const [volVisible, setVolVisible] = useState(false);
+  const [volume, setVolume] = useState(80);
+  const [repeat, setRepeat] = useState(false);
+
+  const readingRef = useRef(null);
+  const lastScrollY = useRef(0);
+  const audioTimerRef = useRef(null);
+  const toastTimer = useRef(null);
+
+  const chapter = STORY.chapters.find(c => c.id === currentChapter);
+  const content = CHAPTERS_CONTENT[currentChapter] || CHAPTERS_CONTENT[4];
+
+  // ─── PERSIST STATE ───
+  useEffect(() => {
+    localStorage.setItem('novelit_state', JSON.stringify({ theme, fontSize, lineHeight, fontFamily, colWidth, currentChapter, bookmarks }));
+  }, [theme, fontSize, lineHeight, fontFamily, colWidth, currentChapter, bookmarks]);
+
+  // ─── THEME ───
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // ─── FONT FAMILY ───
+  const fontMap = {
+    lora: "'Lora', Georgia, serif",
+    crimson: "'Crimson Pro', 'Times New Roman', serif",
+    source: "'Source Serif 4', Georgia, serif",
+    dmsans: "'DM Sans', system-ui, sans-serif",
+  };
+
+  // ─── SCROLL HANDLER ───
+  useEffect(() => {
+    const el = readingRef.current;
+    if (!el) return;
+    const handler = () => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const pct = scrollTop / (scrollHeight - clientHeight);
+      setProgress(Math.round(pct * 100));
+      setShowJumpTop(scrollTop > 300);
+      // hide header on scroll down
+      if (!focus) {
+        const delta = scrollTop - lastScrollY.current;
+        if (delta > 8) setHeaderVisible(false);
+        else if (delta < -8) setHeaderVisible(true);
+        lastScrollY.current = scrollTop;
+      }
+      // audio highlight sync
+      if (audioMode && audioPlaying) {
+        const paraIdx = Math.floor(pct * content.paragraphs.length);
+        setHighlightPara(paraIdx);
+      }
+    };
+    el.addEventListener('scroll', handler, { passive: true });
+    return () => el.removeEventListener('scroll', handler);
+  }, [focus, audioMode, audioPlaying, content.paragraphs.length]);
+
+  // ─── AUDIO TIMER ───
+  useEffect(() => {
+    if (audioPlaying) {
+      audioTimerRef.current = setInterval(() => {
+        setAudioProgress(p => {
+          if (p >= 1) { setAudioPlaying(false); return 0; }
+          return p + 0.001;
+        });
+        setHighlightPara(p => (p + 1) % content.paragraphs.length);
+      }, 800);
+    } else {
+      clearInterval(audioTimerRef.current);
+    }
+    return () => clearInterval(audioTimerRef.current);
+  }, [audioPlaying, content.paragraphs.length]);
+
+  // ─── TOAST ───
+  const showToast = (msg) => {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2000);
+  };
+
+  // ─── SELECTION ───
+  useEffect(() => {
+    const handler = () => {
+      const sel = window.getSelection();
+      if (sel && sel.toString().length > 3) {
+        const range = sel.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        setSelectionPopup({ x: rect.left + rect.width / 2, y: rect.top - 8 });
+      } else {
+        setSelectionPopup(null);
+      }
+    };
+    document.addEventListener('mouseup', handler);
+    return () => document.removeEventListener('mouseup', handler);
+  }, []);
+
+  // ─── KEYBOARD ───
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.key === 'Escape') { setActivePanel(null); setAudioFull(false); setSelectionPopup(null); }
+      if (e.key === 'f' && !e.ctrlKey) setFocus(f => !f);
+      if (e.key === ' ' && audioMode) { e.preventDefault(); setAudioPlaying(p => !p); }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [audioMode]);
+
+  const togglePanel = (name) => {
+    setActivePanel(p => p === name ? null : name);
+  };
+
+  const toggleBookmark = () => {
+    setParaBookmarked(b => !b);
+    showToast(paraBookmarked ? 'Đã bỏ đánh dấu' : '🔖 Đã lưu đánh dấu trang');
+  };
+
+  const changeChapter = (id) => {
+    setCurrentChapter(id);
+    setActivePanel(null);
+    setProgress(0);
+    setAudioProgress(0);
+    setHighlightPara(0);
+    if (readingRef.current) readingRef.current.scrollTop = 0;
+  };
+
+  const anyPanelOpen = activePanel !== null;
+  const overlayActive = anyPanelOpen && !audioFull;
+
+  const SPEEDS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+  const nextSpeed = () => {
+    const idx = SPEEDS.indexOf(audioSpeed);
+    setAudioSpeed(SPEEDS[(idx + 1) % SPEEDS.length]);
+  };
+
+  const audioTime = (frac) => {
+    const total = 18 * 60; // 18 min chapter
+    const secs = Math.floor(frac * total);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s.toString().padStart(2,'0')}`;
+  };
+
+  const toggleFocus = () => {
+    setFocus(f => !f);
+    if (!focus) { setHeaderVisible(false); showToast('Chế độ tập trung — nhấn F để thoát'); }
+    else { setHeaderVisible(true); }
+  };
+
+  return (
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {/* ─── OVERLAY ─── */}
+      <div className={`overlay ${overlayActive ? 'active' : ''}`} onClick={() => setActivePanel(null)} />
+
+      {/* ─── AUDIO FULL SCREEN ─── */}
+      {audioFull && (
+        <div className="audio-full" style={{ background: 'var(--bg)', zIndex: 100 }}>
+          <div style={{ position: 'absolute', top: 16, right: 16 }}>
+            <button className="icon-btn" onClick={() => setAudioFull(false)} style={{ width: 40, height: 40 }}>
+              <Icons.Shrink />
+            </button>
+          </div>
+          <div className="audio-cover">{STORY.cover}</div>
+          <div className="audio-song-title">{chapter?.title}</div>
+          <div className="audio-song-sub">{STORY.title} · {STORY.author}</div>
+
+          <div style={{ width: '100%', maxWidth: 400, padding: '0 32px' }}>
+            <div className="audio-progress-track" style={{ '--prog': `${audioProgress * 100}%` }}>
+              <div className="audio-progress-fill" style={{ width: `${audioProgress * 100}%` }} />
+              <div className="audio-progress-thumb" style={{ '--prog': `${audioProgress * 100}%`, right: `calc(100% - ${audioProgress * 100}%)` }} />
+            </div>
+            <div className="audio-times">
+              <span>{audioTime(audioProgress)}</span>
+              <span>18:00</span>
+            </div>
+
+            <div className="audio-controls">
+              <button className="audio-ctrl-btn" onClick={() => setRepeat(r => !r)} style={{ borderColor: repeat ? 'var(--accent)' : undefined, color: repeat ? 'var(--accent)' : undefined }}>
+                <Icons.Repeat />
+              </button>
+              <button className="audio-ctrl-btn" onClick={() => setAudioProgress(p => Math.max(0, p - 0.05))}>
+                <Icons.SkipBack />
+              </button>
+              <button className="audio-play-btn" onClick={() => setAudioPlaying(p => !p)}>
+                {audioPlaying ? <Icons.Pause /> : <Icons.Play />}
+              </button>
+              <button className="audio-ctrl-btn" onClick={() => setAudioProgress(p => Math.min(1, p + 0.05))}>
+                <Icons.SkipFwd />
+              </button>
+              <button className="speed-badge" onClick={nextSpeed} style={{ fontSize: 13, padding: '8px 12px' }}>
+                {audioSpeed}x
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 28 }}>
+              <Icons.Volume />
+              <input type="range" min="0" max="100" value={volume}
+                onChange={e => setVolume(+e.target.value)}
+                style={{ flex: 1 }} />
+              <span style={{ fontSize: 12, color: 'var(--text-muted)', minWidth: 28 }}>{volume}</span>
+            </div>
+          </div>
+
+          {/* Waveform */}
+          <div style={{ marginTop: 32, opacity: 0.6 }}>
+            <Waveform playing={audioPlaying} count={20} />
+          </div>
+        </div>
+      )}
+
+      {/* ─── HEADER ─── */}
+      {!audioFull && (
+        <header className={`reader-header ${headerVisible ? '' : 'hidden'}`}>
+          <div className="tooltip-container">
+            <button className={`icon-btn ${activePanel === 'toc' ? 'active' : ''}`} onClick={() => togglePanel('toc')}>
+              <Icons.List />
+            </button>
+            <span className="tooltip">Mục lục</span>
+          </div>
+          <div className="tooltip-container">
+            <button className={`icon-btn ${activePanel === 'bookmarks' ? 'active' : ''}`} onClick={() => togglePanel('bookmarks')}>
+              <Icons.Bookmark filled={activePanel === 'bookmarks'} />
+            </button>
+            <span className="tooltip">Đánh dấu</span>
+          </div>
+
+          <div className="header-title">
+            <span className="header-story">{STORY.title}</span>
+            <span className="header-chapter">Chương {currentChapter}: {chapter?.title}</span>
+          </div>
+
+          <div className="tooltip-container">
+            <button
+              className={`icon-btn ${audioMode ? 'active' : ''}`}
+              onClick={() => { setAudioMode(a => !a); if (!audioMode) showToast('🎧 Chế độ nghe truyện'); }}
+            >
+              <Icons.Audio />
+            </button>
+            <span className="tooltip">Nghe truyện</span>
+          </div>
+          <div className="tooltip-container">
+            <button className={`icon-btn ${activePanel === 'settings' ? 'active' : ''}`} onClick={() => togglePanel('settings')}>
+              <Icons.Settings />
+            </button>
+            <span className="tooltip">Cài đặt</span>
+          </div>
+        </header>
+      )}
+
+      {/* ─── PROGRESS BAR ─── */}
+      {!audioFull && (
+        <div className={`progress-bar ${headerVisible ? '' : 'header-hidden'}`}>
+          <div className="progress-fill" style={{ width: `${progress}%` }} />
+        </div>
+      )}
+
+      {/* ─── TOC PANEL ─── */}
+      <div className={`panel panel-left ${activePanel === 'toc' ? 'open' : ''}`}>
+        <div className="panel-header">
+          <div>
+            <div className="panel-title">Mục lục</div>
+            <div style={{ fontSize: 12, color: 'var(--text-light)', marginTop: 3 }}>{STORY.chapters.filter(c => c.read).length}/{STORY.chapters.length} chương đã đọc</div>
+          </div>
+          <button className="icon-btn" onClick={() => setActivePanel(null)}><Icons.Close /></button>
+        </div>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ position: 'relative' }}>
+            <input className="search-input" placeholder="Tìm chương..." />
+            <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }}>
+              <Icons.Search />
+            </span>
+          </div>
+        </div>
+        <div className="panel-body">
+          {STORY.chapters.map(ch => (
+            <div key={ch.id} className={`chapter-item ${ch.read ? 'read' : ''} ${ch.id === currentChapter ? 'active' : ''}`}
+              onClick={() => changeChapter(ch.id)}>
+              <span className="chapter-num">{String(ch.id).padStart(2,'0')}</span>
+              <span className="chapter-name">{ch.title}</span>
+              <div className="chapter-read-dot" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ─── SETTINGS PANEL ─── */}
+      <div className={`panel panel-right ${activePanel === 'settings' ? 'open' : ''}`}>
+        <div className="panel-header">
+          <div className="panel-title">Cài đặt đọc</div>
+          <button className="icon-btn" onClick={() => setActivePanel(null)}><Icons.Close /></button>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 8px' }}>
+          {[['display','Hiển thị'],['text','Văn bản'],['audio','Âm thanh']].map(([k,l]) => (
+            <button key={k} onClick={() => setSettingsTab(k)} style={{
+              padding: '10px 14px', fontSize: 12, fontWeight: 600,
+              color: settingsTab === k ? 'var(--accent)' : 'var(--text-muted)',
+              borderBottom: settingsTab === k ? '2px solid var(--accent)' : '2px solid transparent',
+              background: 'none', cursor: 'pointer', transition: 'all 0.2s',
+              fontFamily: 'var(--ui-font)'
+            }}>{l}</button>
+          ))}
+        </div>
+
+        <div className="panel-body">
+          {settingsTab === 'display' && (
+            <>
+              <div className="setting-row">
+                <div className="setting-label">Chủ đề màu sắc</div>
+                <div className="theme-grid">
+                  {[
+                    { id:'light', label:'Sáng', bg:'#faf9f7', text:'#1a1814' },
+                    { id:'sepia', label:'Nâu', bg:'#f0e8d8', text:'#2a1f0e' },
+                    { id:'dark', label:'Tối', bg:'#1a1e2e', text:'#e5e0d8' },
+                    { id:'amoled', label:'AMOLED', bg:'#0a0a0a', text:'#eeeeee' },
+                  ].map(t => (
+                    <button key={t.id} className={`theme-btn ${theme === t.id ? 'active' : ''}`} onClick={() => setTheme(t.id)}>
+                      <div className="theme-swatch" style={{ background: t.bg, position: 'relative', overflow: 'hidden' }}>
+                        <div style={{ position: 'absolute', inset: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          {[0.6, 0.4, 0.5].map((w, i) => (
+                            <div key={i} style={{ height: 2, borderRadius: 1, background: t.text, opacity: 0.5, width: `${w*100}%` }} />
+                          ))}
+                        </div>
+                      </div>
+                      <span className="theme-name">{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Chế độ tập trung</div>
+                <div className="toggle-row">
+                  <span className="toggle-label">Ẩn thanh điều hướng khi đọc</span>
+                  <button className={`toggle ${focus ? 'on' : ''}`} onClick={toggleFocus} />
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Độ rộng cột chữ</div>
+                <div className="slider-row" style={{ marginTop: 8 }}>
+                  <button className="slider-btn" onClick={() => setColWidth(w => Math.max(480, w - 40))}>←</button>
+                  <input type="range" min="480" max="900" step="40" value={colWidth} onChange={e => setColWidth(+e.target.value)} />
+                  <button className="slider-btn" onClick={() => setColWidth(w => Math.min(900, w + 40))}>→</button>
+                  <span className="slider-val">{colWidth}px</span>
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Tự động cuộn</div>
+                <div className="toggle-row">
+                  <span className="toggle-label">Cuộn chậm tự động</span>
+                  <button className={`toggle ${autoScroll ? 'on' : ''}`} onClick={() => {
+                    setAutoScroll(a => !a);
+                    showToast(autoScroll ? 'Tắt tự động cuộn' : '↕ Tự động cuộn bật');
+                  }} />
+                </div>
+              </div>
+            </>
+          )}
+
+          {settingsTab === 'text' && (
+            <>
+              <div className="setting-row">
+                <div className="setting-label">Phông chữ</div>
+                <div className="font-options">
+                  {[
+                    { id:'lora', name:'Lora', preview:'Vùng đất không tên' },
+                    { id:'crimson', name:'Crimson Pro', preview:'Vùng đất không tên' },
+                    { id:'source', name:'Source Serif 4', preview:'Vùng đất không tên' },
+                    { id:'dmsans', name:'DM Sans', preview:'Vùng đất không tên' },
+                  ].map(f => (
+                    <button key={f.id} className={`font-option ${fontFamily === f.id ? 'active' : ''}`}
+                      onClick={() => setFontFamily(f.id)}>
+                      <div className="font-option-name">{f.name}</div>
+                      <div className="font-option-preview" style={{ fontFamily: fontMap[f.id] }}>{f.preview}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Cỡ chữ</div>
+                <div className="slider-row">
+                  <button className="slider-btn" onClick={() => setFontSize(s => Math.max(14, s - 1))}>A−</button>
+                  <input type="range" min="14" max="28" step="1" value={fontSize} onChange={e => setFontSize(+e.target.value)} />
+                  <button className="slider-btn" onClick={() => setFontSize(s => Math.min(28, s + 1))}>A+</button>
+                  <span className="slider-val">{fontSize}px</span>
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Khoảng cách dòng</div>
+                <div className="slider-row">
+                  <button className="slider-btn" onClick={() => setLineHeight(h => Math.max(1.4, +(h - 0.1).toFixed(1)))}>−</button>
+                  <input type="range" min="1.4" max="2.4" step="0.05" value={lineHeight} onChange={e => setLineHeight(+e.target.value)} />
+                  <button className="slider-btn" onClick={() => setLineHeight(h => Math.min(2.4, +(h + 0.1).toFixed(1)))}>+</button>
+                  <span className="slider-val">{lineHeight.toFixed(1)}</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {settingsTab === 'audio' && (
+            <>
+              <div className="setting-row">
+                <div className="setting-label">Giọng đọc</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {['Miền Nam — Nữ', 'Miền Bắc — Nam', 'Miền Trung — Nữ', 'Tự nhiên AI'].map((v, i) => (
+                    <button key={v} style={{
+                      padding: '10px 14px', borderRadius: 8, border: `1.5px solid ${i === 0 ? 'var(--accent)' : 'var(--border)'}`,
+                      background: i === 0 ? 'var(--accent-soft)' : 'none', color: 'var(--text)',
+                      textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--ui-font)', fontSize: 13
+                    }}>{v}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Tốc độ đọc</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {SPEEDS.map(s => (
+                    <button key={s} onClick={() => setAudioSpeed(s)} style={{
+                      padding: '6px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+                      border: `1.5px solid ${audioSpeed === s ? 'var(--accent)' : 'var(--border)'}`,
+                      background: audioSpeed === s ? 'var(--accent-soft)' : 'none',
+                      color: audioSpeed === s ? 'var(--accent)' : 'var(--text-muted)',
+                      cursor: 'pointer', fontFamily: 'var(--ui-font)'
+                    }}>{s}x</button>
+                  ))}
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">Âm lượng</div>
+                <div className="slider-row">
+                  <Icons.Volume />
+                  <input type="range" min="0" max="100" value={volume} onChange={e => setVolume(+e.target.value)} />
+                  <span className="slider-val">{volume}%</span>
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="toggle-row">
+                  <span className="toggle-label">Làm nổi bật đoạn đang đọc</span>
+                  <button className="toggle on" />
+                </div>
+                <div className="toggle-row">
+                  <span className="toggle-label">Tự sang chương tiếp theo</span>
+                  <button className="toggle on" />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ─── BOOKMARKS PANEL ─── */}
+      <div className={`panel panel-right ${activePanel === 'bookmarks' ? 'open' : ''}`}>
+        <div className="panel-header">
+          <div className="panel-title">Đánh dấu &amp; Ghi chú</div>
+          <button className="icon-btn" onClick={() => setActivePanel(null)}><Icons.Close /></button>
+        </div>
+        <div className="panel-body">
+          {bookmarks.length === 0 && (
+            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+              Chưa có đánh dấu nào.<br/>Bôi đen văn bản để đánh dấu.
+            </div>
+          )}
+          {bookmarks.map(bm => (
+            <div key={bm.id} className="bookmark-item">
+              <div className="bookmark-chapter">Chương {bm.chapter}</div>
+              <div className="bookmark-text">"{bm.text}"</div>
+              <div style={{ display:'flex', alignItems:'center', gap:6, marginTop:2 }}>
+                <span style={{color:'var(--text-light)',fontSize:10}}><Icons.Timer /></span>
+                <span className="bookmark-time">{bm.time}</span>
+              </div>
+            </div>
+          ))}
+          <div style={{ padding: '16px 20px' }}>
+            <div className="setting-label" style={{ marginBottom: 8 }}>Ghi chú nhanh</div>
+            <textarea className="note-textarea" placeholder="Viết ghi chú cho chương này..." />
+            <button style={{
+              marginTop: 8, padding: '8px 16px', borderRadius: 8, background: 'var(--accent)',
+              color: 'white', fontSize: 13, fontWeight: 600, cursor: 'pointer', border: 'none',
+              fontFamily: 'var(--ui-font)', width: '100%',
+            }} onClick={() => showToast('Đã lưu ghi chú')}>Lưu ghi chú</button>
+          </div>
+        </div>
+      </div>
+
+      {/* ─── READING AREA ─── */}
+      {!audioFull && (
+        <div
+          ref={readingRef}
+          className="reading-area"
+          style={{ background: 'var(--bg)' }}
+        >
+          <div className="reading-content" style={{ maxWidth: colWidth, fontFamily: fontMap[fontFamily] }}>
+            {/* Chapter Heading */}
+            <div className="chapter-heading">
+              <div className="chapter-number-label">CHƯƠNG {currentChapter}</div>
+              <h1 className="chapter-title">{chapter?.title}</h1>
+              <div className="chapter-meta">
+                <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icons.Eye />{Math.ceil(content.paragraphs.join('').length / 200)} phút đọc</span>
+                <span style={{ margin: '0 10px', color: 'var(--border)' }}>·</span>
+                <span>{content.paragraphs.join('').length.toLocaleString()} ký tự</span>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="reading-body" style={{ '--font-size': `${fontSize}px`, '--line-height': lineHeight }}>
+              {content.paragraphs.map((para, i) => (
+                <p
+                  key={i}
+                  className={audioMode && highlightPara === i ? 'audio-highlight' : ''}
+                  style={{ fontFamily: fontMap[fontFamily] }}
+                >
+                  {para}
+                </p>
+              ))}
+            </div>
+
+            {/* Chapter Nav */}
+            <div className="chapter-nav">
+              <button className="nav-btn" onClick={() => changeChapter(Math.max(1, currentChapter - 1))}
+                disabled={currentChapter <= 1} style={{ opacity: currentChapter <= 1 ? 0.4 : 1 }}>
+                <Icons.ChevLeft />
+                <div className="nav-btn-text">
+                  <span className="nav-btn-label">Chương trước</span>
+                  <span style={{ fontSize: 13 }}>{STORY.chapters[currentChapter - 2]?.title || '—'}</span>
+                </div>
+              </button>
+              <div style={{ fontSize: 12, color: 'var(--text-light)', whiteSpace:'nowrap' }}>{currentChapter} / {STORY.chapters.length}</div>
+              <button className="nav-btn next" onClick={() => changeChapter(Math.min(STORY.chapters.length, currentChapter + 1))}
+                disabled={currentChapter >= STORY.chapters.length} style={{ opacity: currentChapter >= STORY.chapters.length ? 0.4 : 1 }}>
+                <Icons.ChevRight />
+                <div className="nav-btn-text" style={{ textAlign: 'right' }}>
+                  <span className="nav-btn-label">Chương tiếp</span>
+                  <span style={{ fontSize: 13 }}>{STORY.chapters[currentChapter]?.title || '—'}</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── MINI AUDIO PLAYER ─── */}
+      {audioMode && !audioFull && !audioPlaying && (
+        <div className="mini-player">
+          <Waveform playing={false} count={8} small />
+          <div style={{ display:'flex', flexDirection:'column' }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Nghe truyện</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Chương {currentChapter} — {audioSpeed}x</span>
+          </div>
+          <button className="icon-btn" onClick={() => setAudioPlaying(true)} style={{ background: 'var(--accent)', color: 'white', borderRadius: 8, width: 34, height: 34 }}>
+            <Icons.Play />
+          </button>
+          <button className="icon-btn" onClick={() => setAudioFull(true)}><Icons.Expand /></button>
+        </div>
+      )}
+
+      {/* ─── MINI PLAYER PLAYING ─── */}
+      {audioMode && !audioFull && audioPlaying && (
+        <div className="mini-player" style={{ animation: 'none' }}>
+          <Waveform playing={true} count={8} small />
+          <div style={{ display:'flex', flexDirection:'column', flex:1 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{chapter?.title}</span>
+            <div style={{ display:'flex', alignItems:'center', gap:6, marginTop:3 }}>
+              <div style={{ flex:1, height:3, background:'var(--border)', borderRadius:99, cursor:'pointer' }}>
+                <div style={{ width:`${audioProgress*100}%`, height:'100%', background:'var(--accent)', borderRadius:99 }} />
+              </div>
+              <span style={{ fontSize:10, color:'var(--text-muted)' }}>{audioTime(audioProgress)}</span>
+            </div>
+          </div>
+          <button className="speed-badge" onClick={nextSpeed}>{audioSpeed}x</button>
+          <button className="icon-btn" onClick={() => setAudioPlaying(false)} style={{ color: 'var(--accent)' }}>
+            <Icons.Pause />
+          </button>
+          <button className="icon-btn" onClick={() => setAudioFull(true)}><Icons.Expand /></button>
+        </div>
+      )}
+
+      {/* ─── QUICK ACTIONS ─── */}
+      {!audioFull && (
+        <div className={`quick-actions ${anyPanelOpen ? 'hide' : ''}`}>
+          {showJumpTop && (
+            <button className="qa-btn top-btn" title="Lên đầu" onClick={() => { readingRef.current && (readingRef.current.scrollTop = 0); }}>
+              <Icons.ArrowUp />
+            </button>
+          )}
+          <button className={`qa-btn ${paraBookmarked ? 'active' : ''}`} title="Đánh dấu" onClick={toggleBookmark}
+            style={{ color: paraBookmarked ? 'var(--accent)' : undefined, borderColor: paraBookmarked ? 'var(--accent)' : undefined }}>
+            <Icons.Bookmark filled={paraBookmarked} />
+          </button>
+          <button className="qa-btn" title="Tìm kiếm" onClick={() => { showToast('🔍 Tìm kiếm trong chương'); }}>
+            <Icons.Search />
+          </button>
+        </div>
+      )}
+
+      {/* ─── FOOTER ─── */}
+      {!audioFull && (
+        <footer className={`reader-footer ${headerVisible ? '' : 'hidden'}`}>
+          <span style={{ display:'flex', alignItems:'center', gap:5 }}>
+            <Icons.Timer />
+            ~{Math.max(1, Math.ceil((content.paragraphs.join('').length / 200) * (1 - progress/100)))} phút còn lại
+          </span>
+          <div className="footer-sep" />
+          <span style={{ color: 'var(--text-light)' }}>{progress}%</span>
+          <div style={{ width:1, height:12, background:'var(--border)', margin:'0 4px' }} />
+          <button onClick={() => setTheme(t => t === 'light' ? 'dark' : t === 'dark' ? 'sepia' : t === 'sepia' ? 'amoled' : 'light')}
+            style={{ display:'flex', alignItems:'center', gap:4, color:'var(--text-muted)', cursor:'pointer', background:'none', border:'none', fontFamily:'var(--ui-font)', fontSize:12 }}>
+            {theme === 'dark' || theme === 'amoled' ? <Icons.Sun /> : <Icons.Moon />}
+          </button>
+        </footer>
+      )}
+
+      {/* ─── SELECTION POPUP ─── */}
+      {selectionPopup && (
+        <div className="selection-popup" style={{ left: selectionPopup.x, top: selectionPopup.y }}>
+          <button className="sel-btn" onClick={() => { showToast('🔖 Đã thêm đánh dấu'); setSelectionPopup(null); }}>
+            <Icons.Bookmark filled={false} /> Đánh dấu
+          </button>
+          <button className="sel-btn" onClick={() => { showToast('🟡 Đã tô màu vàng'); setSelectionPopup(null); }}>
+            <Icons.Highlight /> Tô màu
+          </button>
+          <button className="sel-btn" onClick={() => { showToast('📋 Đã sao chép'); setSelectionPopup(null); window.getSelection()?.removeAllRanges(); }}>
+            Sao chép
+          </button>
+          <button className="sel-btn" onClick={() => { showToast('✏️ Ghi chú đã thêm'); setSelectionPopup(null); }}>
+            <Icons.Note /> Ghi chú
+          </button>
+        </div>
+      )}
+
+      {/* ─── TOAST ─── */}
+      {toast && <div className="toast">{toast}</div>}
+
+      {/* ─── TWEAKS PANEL ─── */}
+      <TweaksPanel
+        theme={theme} setTheme={setTheme}
+        fontSize={fontSize} setFontSize={setFontSize}
+        fontFamily={fontFamily} setFontFamily={setFontFamily}
+        audioMode={audioMode} setAudioMode={setAudioMode}
+        focus={focus} setFocus={toggleFocus}
+        colWidth={colWidth} setColWidth={setColWidth}
+        lineHeight={lineHeight} setLineHeight={setLineHeight}
+        showToast={showToast}
+      />
+    </div>
+  );
+}
+
+// ─── TWEAKS PANEL ───
+function TweaksPanel({ theme, setTheme, fontSize, setFontSize, fontFamily, setFontFamily, audioMode, setAudioMode, focus, setFocus, colWidth, setColWidth, lineHeight, setLineHeight, showToast }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.data?.type === '__activate_edit_mode') setVisible(true);
+      if (e.data?.type === '__deactivate_edit_mode') setVisible(false);
+    };
+    window.addEventListener('message', handler);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', handler);
+  }, []);
+
+  if (!visible) return null;
+
+  const sync = (k, v) => {
+    window.parent.postMessage({ type: '__edit_mode_set_keys', edits: { [k]: v } }, '*');
+  };
+
+  return (
+    <div style={{
+      position: 'fixed', bottom: 80, left: 20, z: 200,
+      background: 'var(--bg-panel)', border: '1.5px solid var(--border)',
+      borderRadius: 16, padding: 20, width: 260, zIndex: 200,
+      boxShadow: 'var(--shadow-md)', animation: 'scaleIn 0.2s ease',
+    }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 16 }}>Tweaks</div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-light)', marginBottom: 6, fontWeight: 600 }}>CHỦ ĐỀ</div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {['light','sepia','dark','amoled'].map(t => (
+              <button key={t} onClick={() => { setTheme(t); sync('theme', t); }} style={{
+                padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                border: `1.5px solid ${theme === t ? 'var(--accent)' : 'var(--border)'}`,
+                background: theme === t ? 'var(--accent-soft)' : 'none',
+                color: theme === t ? 'var(--accent)' : 'var(--text-muted)',
+                cursor: 'pointer', fontFamily: 'var(--ui-font)',
+                textTransform: 'capitalize',
+              }}>{t}</button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-light)', marginBottom: 6, fontWeight: 600 }}>CỠ CHỮ: {fontSize}px</div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button onClick={() => { setFontSize(s => Math.max(14, s-1)); sync('fontSize', fontSize-1); }} style={{ ...smallBtn }}>−</button>
+            <input type="range" min="14" max="28" value={fontSize} onChange={e => { setFontSize(+e.target.value); sync('fontSize', +e.target.value); }} style={{ flex:1 }} />
+            <button onClick={() => { setFontSize(s => Math.min(28, s+1)); sync('fontSize', fontSize+1); }} style={{ ...smallBtn }}>+</button>
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-light)', marginBottom: 6, fontWeight: 600 }}>PHÔNG CHỮ</div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {['lora','crimson','source','dmsans'].map(f => (
+              <button key={f} onClick={() => { setFontFamily(f); sync('fontFamily', f); }} style={{
+                padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                border: `1.5px solid ${fontFamily === f ? 'var(--accent)' : 'var(--border)'}`,
+                background: fontFamily === f ? 'var(--accent-soft)' : 'none',
+                color: fontFamily === f ? 'var(--accent)' : 'var(--text-muted)',
+                cursor: 'pointer', fontFamily: 'var(--ui-font)',
+              }}>{f}</button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-light)', marginBottom: 6, fontWeight: 600 }}>ĐỘ RỘNG CỘT: {colWidth}px</div>
+          <input type="range" min="480" max="900" step="40" value={colWidth} onChange={e => { setColWidth(+e.target.value); sync('colWidth', +e.target.value); }} style={{ width:'100%' }} />
+        </div>
+
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--text)' }}>Chế độ nghe truyện</span>
+            <button className={`toggle ${audioMode ? 'on' : ''}`} onClick={() => { setAudioMode(a => !a); sync('audioMode', !audioMode); }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const smallBtn = {
+  width: 26, height: 26, borderRadius: 6, border: '1px solid var(--border)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer',
+  background: 'none', flexShrink: 0, fontFamily: 'var(--ui-font)',
+};
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "light",
+  "fontSize": 18,
+  "fontFamily": "lora",
+  "colWidth": 680,
+  "lineHeight": 1.85,
+  "audioMode": false
+}/*EDITMODE-END*/;
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
